@@ -13,6 +13,7 @@ import { About, Classes, Results, Contact } from "./pages/ContentPages.jsx";
 import Faq from "./pages/Faq.jsx";
 import Materials from "./pages/Materials.jsx";
 import Gallery from "./pages/Gallery.jsx";
+import WhyInspire from "./pages/WhyInspire.jsx";
 import { useContent } from "./useContent.js";
 import { useTheme } from "./useTheme.js";
 
@@ -27,25 +28,29 @@ const metadata = {
     "About Us & Teaching Approach",
     "Discover our teaching approach, personal attention, concept-based learning, regular practice, and parent communication.",
   ],
+  "/why-inspire": [
+    "Why Inspire",
+    "Discover Inspire's approach to personal attention, strong fundamentals, regular practice, and small group learning.",
+  ],
   "/classes": [
-    "Tuition Classes & Subjects",
-    "Explore tuition by class and subject, education boards, example batch timings, and fee enquiries at Inspire.",
+    "Tuition Classes",
+    "Explore tuition for Classes 3–10 and Intermediate, education boards, batch timings, and fee enquiries at Inspire.",
   ],
   "/study-materials": [
-    "Study Materials & Practice Worksheets",
-    "Search sample notes, formula sheets, and worksheets by class, subject, and type. Preview and download PDFs.",
+    "Study Materials & Question Papers",
+    "Browse Inspire practice resources and approved question papers by board, class, subject, and resource type.",
   ],
   "/results": [
     "Student Results & Academic Progress",
-    "Explore published achievements and clearly labeled fictional examples of progress by subject.",
+    "Explore approved student achievements shared by Inspire families.",
   ],
   "/reviews": [
-    "Google Reviews",
-    "Read original Google review excerpts from the Inspire community, with ratings and links to the original reviews.",
+    "Reviews",
+    "Read approved feedback and sourced Google review excerpts from the Inspire community.",
   ],
   "/gallery": [
     "Classroom & Learning Photo Gallery",
-    "Explore Inspire classroom photos, guided study sessions, practice activities, posters, and promotional videos.",
+    "Explore Inspire classroom photos, guided study sessions, and practice activities.",
   ],
   "/contact": [
     "Contact Inspire",
@@ -109,29 +114,33 @@ export default function App() {
   const results = content.rows.filter((row) => row.kind === "result");
   const reviews = content.rows.filter((row) => row.kind === "review");
   const heroImage = content.rows.find((row) => row.kind === "hero")?.image_url;
+  const heroMobileImage = content.rows.find((row) => row.kind === "hero_mobile")?.image_url;
+  const latestPaper = content.rows.find((row) => row.kind === "paper");
   const faqs = content.rows.filter((row) => row.kind === "faq");
   useEffect(() => {
     if (location.pathname === "/admin") return;
-    let saved = false;
+    let seen = false;
     try {
-      saved = localStorage.getItem("inspire_lead_saved") === "yes";
+      seen = sessionStorage.getItem("inspire_popup_seen") === "yes";
     } catch {
       /* Storage may be disabled. */
     }
-    if (saved) return;
+    if (seen) return;
     const timer = setTimeout(() => {
       // Never interrupt another dialog or someone already completing the contact form.
       if (
         !document.querySelector("dialog[open]") &&
         !document.activeElement?.closest("form")
-      )
+      ) {
+        try { sessionStorage.setItem("inspire_popup_seen", "yes"); } catch { /* Storage may be disabled. */ }
         setEnquiry({});
-    }, 4800);
+      }
+    }, 3000);
     return () => clearTimeout(timer);
   }, [location.pathname]);
   return (
     <>
-      <Header onEnquire={onEnquire} theme={theme} />
+      <Header onEnquire={onEnquire} theme={theme} latestPaper={latestPaper} />
       <RouteEffects />
       <main id="main-content" tabIndex={-1}>
         <Routes>
@@ -143,14 +152,18 @@ export default function App() {
                 results={results}
                 reviews={reviews}
                 heroImage={heroImage}
+                heroMobileImage={heroMobileImage}
+                highlights={content.rows.filter((row) => row.kind === "highlight")}
+                gallery={content.rows.filter((row) => row.kind === "gallery")}
               />
             }
           />
           <Route path="/about" element={<About onEnquire={onEnquire} faqs={faqs} />} />
+          <Route path="/why-inspire" element={<WhyInspire onEnquire={onEnquire} content={content.rows} />} />
           <Route path="/classes" element={<Classes onEnquire={onEnquire} />} />
           <Route
             path="/study-materials"
-            element={<Materials onEnquire={onEnquire} />}
+            element={<Materials onEnquire={onEnquire} papers={content.rows.filter((row) => row.kind === "paper")} contentError={content.error} />}
           />
           <Route
             path="/results"
@@ -170,7 +183,7 @@ export default function App() {
               </>
             }
           />
-          <Route path="/gallery" element={<Gallery />} />
+          <Route path="/gallery" element={<Gallery extraPhotos={content.rows.filter((row) => row.kind === "gallery")} />} />
           <Route path="/contact" element={<Contact onEnquire={onEnquire} />} />
           <Route
             path="/faq"
@@ -180,6 +193,7 @@ export default function App() {
           {[
             "index",
             "about",
+            "why-inspire",
             "classes",
             "study-materials",
             "results",

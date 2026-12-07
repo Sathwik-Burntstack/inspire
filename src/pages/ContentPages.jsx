@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React from "react";
 import { Link } from "react-router-dom";
 import reference from "../data/reference.json";
 import {
@@ -6,7 +6,6 @@ import {
   EnquiryForm,
   ExternalLink,
   FAQ,
-  FilterButtons,
   PageHero,
   SectionHeading,
   directions,
@@ -48,10 +47,8 @@ export function About({ onEnquire, faqs = [] }) {
               <em>to learn.</em>
             </h2>
             <p>{reference.teacher.philosophy}</p>
-            <p>
-              Meet the teacher at a demo to learn more about their background
-              and experience, and discuss your child’s learning needs.
-            </p>
+            <p>Speak with Inspire about your child’s learning needs and the right class or batch.</p>
+            <a className="button outline" href="tel:+919912342261" aria-label="Call Inspire">☎ Call Inspire</a>
             <ul className="check-list">
               {reference.teacher.approachPoints.map((point) => (
                 <li key={point}>{point}</li>
@@ -145,7 +142,7 @@ export function Boards() {
         {[
           ["cbse.png", "CBSE", "Central Board"],
           ["icse.png", "ICSE", "CISCE"],
-          ["telangana-inter.png", "Telangana", "State & Intermediate"],
+          ["telangana-inter.png", "Telangana SSC", "State board"],
           ["cambridge.svg", "Cambridge", "International"],
           ["ib.svg", "IB", "International Baccalaureate"],
         ].map(([src, title, subtitle]) => (
@@ -165,44 +162,34 @@ export function Boards() {
         ))}
       </div>
       <p className="board-note">
-        Ask about current support for your class and board. Cambridge and IB
-        appear in Inspire’s promotional materials; availability must be
-        confirmed. <a href="/assets/boards/SOURCES.txt">Logo credits</a>
+        Find your board and ask about the classes offered. <a href="/assets/boards/SOURCES.txt">Logo credits</a>
       </p>
     </div>
   );
 }
 
 export function Classes({ onEnquire }) {
-  const [filter, setFilter] = useState("All");
   const offerings = [
-    ...reference.offerings,
+    { id: "primary-tuition", title: "Primary School Tuition", subtitle: "Classes 3–5", description: "Reading, writing, arithmetic, and steady support across core subjects." },
+    { id: "middle-high-tuition", title: "Middle & High School Tuition", subtitle: "Classes 6–10", description: "Clear concepts, subject practice, chapter tests, and exam preparation." },
     {
       id: "intermediate",
-      category: "level",
       title: "Intermediate Tuition",
-      subtitle: "Classes 11–12",
-      description:
-        "Subject-focused academic support for MPC, BiPC, MEC and CEC. Enquire about current streams and batches.",
-      defaultSubjectOption: "All Subjects",
+      subtitle: "MPC · BiPC · CEC · MEC",
+      description: "Stream-focused guidance and practice for Intermediate students.",
     },
   ];
-  const rows = offerings.filter(
-    (item) =>
-      filter === "All" ||
-      item.category === (filter === "By class" ? "level" : "subject"),
-  );
   return (
     <>
       <PageHero
         label="Classes"
-        title="Tuition Classes & Subjects"
-        intro="Find class and subject options, then check batch examples, board support, and fee enquiries in one place."
+        title="Tuition Classes"
+        intro="Support for Classes 3–10 and Intermediate, with clear batch timings and board information."
       />
       <section className="section cream">
         <div className="wrap">
           <SectionHeading
-            kicker="CLASSES & SUBJECTS"
+            kicker="OUR CLASSES"
             title={
               <>
                 Learning support
@@ -211,44 +198,25 @@ export function Classes({ onEnquire }) {
               </>
             }
           >
-            Find tuition by class level or choose a subject your child wants to
-            strengthen.
+            Small batches of up to 30 students, with attention to each learner.
           </SectionHeading>
-          <FilterButtons
-            label="Filter classes and subjects"
-            options={["All", "By class", "By subject"]}
-            value={filter}
-            onChange={setFilter}
-          />
-          <div className="offering-grid">
-            {rows.map((item) => (
+          <div className="offering-grid class-offering-grid">
+            {offerings.map((item) => (
               <article className="offering-card" id={item.id} key={item.id}>
-                <div className="offering-icon" aria-hidden="true">
-                  {item.category === "level" ? "▤" : "✦"}
-                </div>
-                <div className="kicker">
-                  {item.category === "level"
-                    ? "CLASS-WISE GUIDANCE"
-                    : "SUBJECT-WISE GUIDANCE"}
-                </div>
+                <div className="offering-icon" aria-hidden="true">▤</div>
+                <div className="kicker">CLASS-WISE GUIDANCE</div>
                 <h3>{item.title}</h3>
                 {item.subtitle && <strong>{item.subtitle}</strong>}
                 <p>{item.description}</p>
                 <button
                   className="textbtn"
-                  onClick={() =>
-                    onEnquire({ subject: item.defaultSubjectOption })
-                  }
+                  onClick={() => onEnquire({ subject: "All Subjects" })}
                 >
                   Enquire about {item.title.toLowerCase()}
                 </button>
               </article>
             ))}
           </div>
-          <p className="source-note">
-            School tuition covers Classes 3 to 10, alongside Intermediate
-            support. Please enquire about availability for Classes 1 and 2.
-          </p>
           <Boards />
         </div>
       </section>
@@ -264,42 +232,31 @@ export function Classes({ onEnquire }) {
               </>
             }
           >
-            Illustrative batch schedules. Call to confirm current batches,
-            available seats, subjects, and fees.
+            Weekday and Saturday sessions for small batches of up to 30 students.
           </SectionHeading>
           <div className="table-scroll">
             <table>
-              <caption>
-                Illustrative batch schedule — confirm before attending
-              </caption>
+              <caption>Batch timings</caption>
               <thead>
                 <tr>
                   <th>Class / focus</th>
-                  <th>Example time</th>
+                  <th>Time</th>
                   <th>Days</th>
-                  <th>Availability</th>
+                  <th>Subjects</th>
                 </tr>
               </thead>
               <tbody>
-                {reference.scheduleExamples.map((item) => (
-                  <tr key={item.id}>
-                    <th scope="row">{item.classGroup}</th>
-                    <td>{item.timing}</td>
-                    <td>{item.days}</td>
-                    <td>Enquire to confirm</td>
-                  </tr>
-                ))}
+                <tr><th scope="row">Primary · Classes 3–5</th><td>5:30–7:30 PM</td><td>Monday–Friday</td><td>Maths, Science, Social and languages</td></tr>
+                <tr><th scope="row">Middle, High & Intermediate</th><td>6:00–8:30 PM</td><td>Monday–Friday</td><td>Maths, Science, Social and languages</td></tr>
+                <tr><th scope="row">All batches</th><td>5:30–7:30 PM</td><td>Saturday</td><td>Languages</td></tr>
               </tbody>
             </table>
           </div>
           <div className="schedule-notes">
             <article className="detail-card">
-              <h3>Evening batches in our posters</h3>
-              <p>
-                5:30 PM – 7:30 PM and 6:00 PM – 8:30 PM appear in Inspire’s
-                supplied promotional materials. Confirm which session fits your
-                class and subjects.
-              </p>
+              <h3>Weekly subject plan</h3>
+              <p>Monday–Thursday: Maths, Science and Social. Friday: Maths and languages. Saturday: languages.</p>
+              <button className="button orange" onClick={() => onEnquire()}>Book / enquire</button>
             </article>
             <article className="detail-card">
               <h3>Tuition fees</h3>
@@ -326,121 +283,31 @@ export function Classes({ onEnquire }) {
 }
 
 export function ResultsSection({ preview = false, published = [] }) {
-  const [subject, setSubject] = useState("All subjects");
-  const rows = reference.resultsSamples.filter(
-    (item) => subject === "All subjects" || item.subject === subject,
-  );
   return (
     <section className="section" id="results">
       <div className="wrap">
-        <SectionHeading
-          kicker="STUDENT PROGRESS"
-          title={
-            <>
-              Progress by subject.
-              <br />
-              <em>Every step matters.</em>
-            </>
-          }
-        >
-          Track how understanding develops through practice, feedback, and
-          revision.
+        <SectionHeading kicker="STUDENT ACHIEVEMENTS" title={<>Progress worth <em>celebrating.</em></>}>
+          Achievements shared with permission by Inspire families.
         </SectionHeading>
-        {published.length > 0 && (
-          <>
-            <h3>Student achievements</h3>
-            <div className="result-grid">
-              {published.map((item) => (
-                <article key={item.id} className="result-card">
-                  {item.image_url && (
-                    <img loading="lazy" src={item.image_url} alt={item.title} />
-                  )}
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </article>
-              ))}
-            </div>
-          </>
-        )}
-        <div className="sample-notice">
-          <strong>Illustrative progress examples</strong>
-          <p>
-            These fictional scores show how progress can be tracked. They are
-            not actual student results or a promise of improvement.
-          </p>
-        </div>
-        {!preview && (
-          <FilterButtons
-            label="Filter progress examples by subject"
-            value={subject}
-            onChange={setSubject}
-            options={["All subjects", "Mathematics", "Science", "English"]}
-          />
-        )}
-        <div className="result-grid">
-          {rows.map((item) => (
-            <article className="result-card" key={item.id}>
-              <div className="result-heading">
-                <div>
-                  <h3>{item.studentLabel}</h3>
-                  <p>{item.classLevel}</p>
-                </div>
-                <span className="improvement">{item.improvementLabel}</span>
-              </div>
-              <div className="score-pair">
-                <div>
-                  <span>Previous marks</span>
-                  <strong>
-                    {item.previousScore}
-                    <small>/{item.maxScore}</small>
-                  </strong>
-                </div>
-                <div>
-                  <span>Improved marks</span>
-                  <strong>
-                    {item.improvedScore}
-                    <small>/{item.maxScore}</small>
-                  </strong>
-                </div>
-              </div>
-              <meter
-                min="0"
-                max={item.maxScore}
-                value={item.improvedScore}
-                aria-label={`${item.subject} sample follow-up score`}
-              />
-              <p>{item.story}</p>
-              <small className="sample-label">
-                Sample data · Fictional example
-              </small>
-            </article>
-          ))}
-        </div>
-        {preview && (
-          <div className="centerbtn">
-            <Link className="button outline" to="/results">
-              View student progress
-            </Link>
-          </div>
-        )}
+        {published.length ? <div className="result-grid">
+          {published.map((item) => <article className="result-card student-result" key={item.id}>
+            <span className={`student-avatar student-avatar--${item.gender || "neutral"}`} role="img" aria-label={`${item.gender || "Student"} avatar`}><span /></span>
+            <div><h3>{item.title}</h3><p>{item.description}</p></div>
+          </article>)}
+        </div> : <div className="empty-state"><h3>Student achievements are coming soon</h3><p>Inspire will share approved results here.</p></div>}
+        {preview && <div className="centerbtn"><Link className="button outline" to="/results">View student achievements</Link></div>}
       </div>
     </section>
   );
 }
 
 export function Results({ onEnquire, published }) {
-  return (
-    <>
-      <PageHero
-        title="Student Results"
-        intro="Before-and-after marks can show progress over time and help identify which topics need further practice."
-      />
-      <ResultsSection published={published} />
-      <CTA onEnquire={onEnquire} />
-    </>
-  );
+  return <>
+    <PageHero title="Student Results" intro="Approved student achievements shared by Inspire." />
+    <ResultsSection published={published} />
+    <CTA onEnquire={onEnquire} />
+  </>;
 }
-
 export function ContactDetails() {
   return (
     <div className="contactgrid">
@@ -529,3 +396,5 @@ export function Contact({ onEnquire }) {
     </>
   );
 }
+
+

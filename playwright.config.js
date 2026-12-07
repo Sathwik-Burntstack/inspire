@@ -13,7 +13,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: "npm run dev",
+    command: process.platform === "win32" ? "npm.cmd run dev" : "npm run dev",
     url: "http://127.0.0.1:5500",
     reuseExistingServer: !process.env.CI,
   },

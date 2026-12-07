@@ -1,16 +1,34 @@
-import React, { useEffect, useRef, useState } from "react";
+﻿import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import google from "../data/reviews.json";
 import { ExternalLink, SectionHeading } from "./Shared.jsx";
 
+function ReviewCard({ review, duplicate = false }) {
+  return <article className="review-card">
+    <div className="review-card-head">
+      <span className="review-avatar" aria-hidden="true">{review.author.split(" ").map((word) => word[0]).slice(0, 2).join("")}</span>
+      <div>
+        {review.authorUrl && !duplicate ? <ExternalLink className="review-author" href={review.authorUrl}>{review.author}</ExternalLink> : <strong className="review-author">{review.author}</strong>}
+        <time dateTime={review.date}>{review.date && new Date(review.date).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" })}</time>
+      </div>
+      <span className="google-g" aria-label={review.manual ? "Shared by Inspire" : "Google"}>{review.manual ? "I" : "G"}</span>
+    </div>
+    {review.rating && <span className="stars" aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span>}
+    <blockquote>“{review.text}{review.isExcerpt ? "…" : ""}”</blockquote>
+    <div className="review-source">
+      <span>{review.isExcerpt ? "Original Google review excerpt" : "Shared by Inspire"}</span>
+      {review.url && (duplicate ? <span className="review-duplicate-link">Read original review</span> : <ExternalLink href={review.url}>Read original review</ExternalLink>)}
+    </div>
+  </article>;
+}
+
 export default function Reviews({ preview = false, extraReviews = [] }) {
   const track = useRef(null);
   const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [reduced, setReduced] = useState(false);
   const rows = [
-    ...google.reviews,
+    ...(extraReviews.length ? [] : google.reviews.filter((review) => review.rating === 5)),
     ...extraReviews.map((item) => ({
       id: item.id,
       author: item.title,
@@ -21,7 +39,7 @@ export default function Reviews({ preview = false, extraReviews = [] }) {
       isExcerpt: false,
       manual: true,
     })),
-  ];
+  ].slice(0, 5);
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const change = () => setReduced(media.matches);
@@ -30,33 +48,32 @@ export default function Reviews({ preview = false, extraReviews = [] }) {
     return () => media.removeEventListener("change", change);
   }, []);
   useEffect(() => {
-    if (paused || hovered || focused || reduced || rows.length < 2) return;
-    // Advance through the original cards from left to right, without duplicate accessible content.
-    const timer = setInterval(() => {
+    if (paused || focused || reduced || rows.length === 0) return;
+    let frame;
+    let last;
+    const advance = (time) => {
       const node = track.current;
-      if (
-        !node ||
-        document.hidden ||
-        node.getBoundingClientRect().bottom < 0 ||
-        node.getBoundingClientRect().top > innerHeight
-      )
-        return;
-      const end = node.scrollWidth - node.clientWidth;
-      const distance = (node.querySelector("article")?.offsetWidth || 350) + 20;
-      node.scrollTo({
-        left:
-          node.scrollLeft >= end - 4
-            ? 0
-            : Math.min(end, node.scrollLeft + distance),
-        behavior: "smooth",
-      });
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [paused, hovered, focused, reduced, rows.length]);
+      if (node && !document.hidden) {
+        const bounds = node.getBoundingClientRect();
+        const first = node.querySelector(".review-loop-set");
+        if (bounds.bottom > 0 && bounds.top < innerHeight && first) {
+          node.scrollLeft += Math.min(time - (last || time), 64) * .035;
+          const cycle = first.offsetWidth + 20;
+          if (cycle && node.scrollLeft >= cycle) node.scrollLeft -= cycle;
+        }
+      }
+      last = time;
+      frame = requestAnimationFrame(advance);
+    };
+    frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [paused, focused, reduced, rows.length]);
   function move(direction) {
     setPaused(true);
     const node = track.current;
     const distance = (node.querySelector("article")?.offsetWidth || 350) + 20;
+    const cycle = (node.querySelector(".review-loop-set")?.offsetWidth || 0) + 20;
+    if (direction < 0 && node.scrollLeft < distance / 2 && cycle) node.scrollLeft += cycle;
     node.scrollBy({
       left: direction * distance,
       behavior: reduced ? "instant" : "smooth",
@@ -75,8 +92,7 @@ export default function Reviews({ preview = false, extraReviews = [] }) {
             </>
           }
         >
-          Read original excerpts from students and families on Google, with a
-          link to each complete review.
+          Read feedback shared by Inspire and selected public Google reviews.
         </SectionHeading>
         <div className="review-summary">
           <div>
@@ -103,9 +119,7 @@ export default function Reviews({ preview = false, extraReviews = [] }) {
           </ExternalLink>
         </div>
         <div className="review-controls">
-          <span className="review-hint">
-            Swipe or use the controls to explore
-          </span>
+          <span className="review-hint">Reviews move continuously. Use Pause or focus the cards to stop.</span>
           <button aria-label="Previous reviews" onClick={() => move(-1)}>
             ‹
           </button>
@@ -130,8 +144,6 @@ export default function Reviews({ preview = false, extraReviews = [] }) {
           role="region"
           aria-label="Google review cards"
           tabIndex={0}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
           onFocus={() => setFocused(true)}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget))
@@ -148,75 +160,14 @@ export default function Reviews({ preview = false, extraReviews = [] }) {
             }
           }}
         >
-          {rows.map((review) => (
-            <article className="review-card" key={review.id}>
-              <div className="review-card-head">
-                <span className="review-avatar" aria-hidden="true">
-                  {review.author
-                    .split(" ")
-                    .map((word) => word[0])
-                    .slice(0, 2)
-                    .join("")}
-                </span>
-                <div>
-                  {review.authorUrl ? (
-                    <ExternalLink
-                      className="review-author"
-                      href={review.authorUrl}
-                    >
-                      {review.author}
-                    </ExternalLink>
-                  ) : (
-                    <strong>{review.author}</strong>
-                  )}
-                  <time dateTime={review.date}>
-                    {review.date &&
-                      new Date(review.date).toLocaleDateString("en-IN", {
-                        month: "short",
-                        year: "numeric",
-                        timeZone: "UTC",
-                      })}
-                  </time>
-                </div>
-                <span
-                  className="google-g"
-                  aria-label={review.manual ? "Shared by Inspire" : "Google"}
-                >
-                  {review.manual ? "I" : "G"}
-                </span>
-              </div>
-              {review.rating && (
-                <span
-                  className="stars"
-                  aria-label={`${review.rating} out of 5 stars`}
-                >
-                  {"★".repeat(review.rating)}
-                  {"☆".repeat(5 - review.rating)}
-                </span>
-              )}
-              <blockquote>
-                “{review.text}
-                {review.isExcerpt ? "…" : ""}”
-              </blockquote>
-              <div className="review-source">
-                <span>
-                  {review.isExcerpt
-                    ? "Original Google review excerpt"
-                    : "Shared by Inspire"}
-                </span>
-                {review.url && (
-                  <ExternalLink href={review.url}>
-                    Read original review
-                  </ExternalLink>
-                )}
-              </div>
-            </article>
-          ))}
+          <div className="review-loop-set">
+            {rows.map((review) => <ReviewCard review={review} key={review.id} />)}
+          </div>
+          <div className="review-loop-set" aria-hidden="true" inert="">
+            {rows.map((review) => <ReviewCard review={review} duplicate key={`copy-${review.id}`} />)}
+          </div>
         </div>
-        <p className="source-note">
-          A selection of public reviews, reproduced as excerpts. Ratings and
-          review counts may change; visit Google for the latest feedback.
-        </p>
+        <p className="source-note">{extraReviews.length ? "Feedback selected and shared by Inspire. Visit Google for public reviews and current ratings." : "Public Google review excerpts. Ratings and counts may change; visit Google for the latest feedback."}</p>
         {preview && (
           <div className="centerbtn">
             <Link className="button outline" to="/reviews">
@@ -228,3 +179,4 @@ export default function Reviews({ preview = false, extraReviews = [] }) {
     </section>
   );
 }
+

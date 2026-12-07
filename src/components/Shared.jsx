@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import reference from "../data/reference.json";
 import { supabase } from "../lib/supabase.js";
+import { formatIndianMobile, preferredTimes, studentClasses, subjects, validateEnquiry } from "../lib/validation.js";
 
 export const navItems = [
   ["/", "Home"],
+  ["/why-inspire", "Why Inspire"],
   ["/about", "About Us"],
   ["/classes", "Classes"],
   ["/study-materials", "Study Materials"],
@@ -51,8 +53,9 @@ function ThemeSwitcher({ theme }) {
   );
 }
 
-export function Header({ onEnquire, theme }) {
+export function Header({ onEnquire, theme, latestPaper }) {
   const [open, setOpen] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
   const location = useLocation();
   const menuRef = useRef(null);
   useEffect(() => setOpen(false), [location]);
@@ -61,8 +64,13 @@ export function Header({ onEnquire, theme }) {
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
+      {latestPaper && !noticeDismissed && <div className="paper-notice">
+        <span>New paper: {latestPaper.title}</span>
+        <Link to={`/study-materials?board=${encodeURIComponent(latestPaper.board || "")}&class=${encodeURIComponent(latestPaper.class_level || "")}&subject=${encodeURIComponent(latestPaper.subject || "")}`}>View →</Link>
+        <button type="button" aria-label="Dismiss paper notice" onClick={() => setNoticeDismissed(true)}>×</button>
+      </div>}
       <div className="top">
-        Helping students learn with confidence since 2013{" "}
+        Inspire Educational Institutions · Learn to Lead since 2013{" "}
         <a href="tel:+919912342261">Call: 9912342261</a>
       </div>
       <header
@@ -148,7 +156,6 @@ export function Footer({ onEnquire, showContactControls = true }) {
               </Link>
             ))}
             <Link to="/faq">Frequently asked questions</Link>
-            <Link to="/admin">Admin sign in</Link>
           </div>
           <div>
             <b>Contact</b>
@@ -292,26 +299,40 @@ export function Dialog({
 
 export function EnquiryForm({ initial = {}, onSuccess, source = "contact" }) {
   const [status, setStatus] = useState("");
+  const [errors, setErrors] = useState({});
   const [pending, setPending] = useState(false);
   const [handoff, setHandoff] = useState("");
   async function submit(event) {
     event.preventDefault();
+    if (pending) return;
+    const form = event.currentTarget;
+    const { errors: nextErrors, values } = validateEnquiry(Object.fromEntries(new FormData(form)));
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      setStatus("Please correct the highlighted fields.");
+      form.elements.namedItem(Object.keys(nextErrors)[0])?.focus();
+      return;
+    }
     setPending(true);
     setStatus("");
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    const url = `${whatsapp}?text=${encodeURIComponent(`Hello Inspire, I would like to enquire about tuition.\nParent: ${data.parentName}\nPhone: ${data.phone}\nClass: ${data.studentClass}\nSubject: ${data.subject}\nPreferred time: ${data.preferredTime}`)}`;
+    setHandoff("");
+    const url = `${whatsapp}?text=${encodeURIComponent(`Hello Inspire, I would like to enquire about tuition.\nParent: ${values.parentName}\nPhone: ${values.phone}\nClass: ${values.studentClass}\nSubject: ${values.subject}\nPreferred time: ${values.preferredTime}`)}`;
     setHandoff(url);
     try {
       let saved = false;
       if (supabase) {
-        const { error } = await supabase.from("site_leads").insert({
-          parent_name: data.parentName.trim(),
-          phone: data.phone.trim(),
-          student_class: data.studentClass,
-          subject: data.subject,
-          preferred_time: data.preferredTime,
+        const lead = {
+          parent_name: values.parentName,
+          phone: values.phone,
+          student_class: values.studentClass,
+          subject: values.subject,
+          preferred_time: values.preferredTime,
           source,
-        });
+        };
+        let { error } = await supabase.from("site_leads").insert(lead);
+        if (error?.code === "23514" && error.message?.includes("site_leads_phone_check")) {
+          ({ error } = await supabase.from("site_leads").insert({ ...lead, phone: values.phone.slice(3) }));
+        }
         if (error) throw error;
         saved = true;
       } else if (import.meta.env.VITE_LEAD_ENDPOINT) {
@@ -319,7 +340,7 @@ export function EnquiryForm({ initial = {}, onSuccess, source = "contact" }) {
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
+          body: JSON.stringify(values),
           signal: AbortSignal.timeout(15000),
         });
         if (!response.ok || (await response.json()).status !== "success")
@@ -337,22 +358,24 @@ export function EnquiryForm({ initial = {}, onSuccess, source = "contact" }) {
         );
         onSuccess?.();
       } else {
-        window.open(url, "_blank", "noopener,noreferrer");
         setStatus(
-          "Continue in WhatsApp and press Send to deliver your enquiry.",
+          "Online saving is unavailable. Use the WhatsApp button below and press Send there, or call us.",
         );
       }
     } catch {
-      window.open(url, "_blank", "noopener,noreferrer");
       setStatus(
-        "We couldn’t save your enquiry. Continue in WhatsApp and press Send, or call +91 99123 42261.",
+        "We could not save your enquiry. Use the WhatsApp button below and press Send there, or call +91 99123 42261.",
       );
     } finally {
       setPending(false);
     }
   }
   return (
-    <form className="enquiry-form" onSubmit={submit}>
+    <form className="enquiry-form" onSubmit={submit} noValidate onChange={(event) => {
+      const name = event.target.name;
+      if (name && errors[name]) setErrors((current) => ({ ...current, [name]: "" }));
+      if (handoff) setHandoff("");
+    }}>
       <label>
         Parent’s name
         <input
@@ -360,21 +383,27 @@ export function EnquiryForm({ initial = {}, onSuccess, source = "contact" }) {
           autoComplete="name"
           placeholder="Your name"
           maxLength={80}
+          aria-invalid={Boolean(errors.parentName)}
+          aria-describedby={errors.parentName ? "parent-name-error" : undefined}
           required
         />
+        {errors.parentName && <span id="parent-name-error" className="field-error">{errors.parentName}</span>}
       </label>
       <label>
         Phone number
         <input
           name="phone"
           type="tel"
-          autoComplete="tel-national"
-          inputMode="numeric"
-          placeholder="10-digit mobile number"
-          pattern="[6-9][0-9]{9}"
-          title="10 digits, starting with 6, 7, 8, or 9"
+          autoComplete="tel"
+          inputMode="tel"
+          placeholder="+91 98765 43210"
+          maxLength={22}
+          onBlur={(event) => { event.currentTarget.value = formatIndianMobile(event.currentTarget.value); }}
+          aria-invalid={Boolean(errors.phone)}
+          aria-describedby={errors.phone ? "phone-error" : undefined}
           required
         />
+        {errors.phone && <span id="phone-error" className="field-error">{errors.phone}</span>}
       </label>
       <div className="two">
         <label>
@@ -382,60 +411,40 @@ export function EnquiryForm({ initial = {}, onSuccess, source = "contact" }) {
           <select
             name="studentClass"
             defaultValue={initial.studentClass || ""}
+            aria-invalid={Boolean(errors.studentClass)}
+            aria-describedby={errors.studentClass ? "student-class-error" : undefined}
             required
           >
             <option value="">Select class</option>
-            {[
-              "Classes 1–2 (enquire)",
-              ...Array.from({ length: 8 }, (_, i) => `Class ${i + 3}`),
-              "Inter 1st year",
-              "Inter 2nd year",
-              "Other",
-            ].map((x) => (
+            {studentClasses.map((x) => (
               <option key={x}>{x}</option>
             ))}
           </select>
+          {errors.studentClass && <span id="student-class-error" className="field-error">{errors.studentClass}</span>}
         </label>
         <label>
           Subject
-          <select name="subject" defaultValue={initial.subject || ""} required>
+          <select name="subject" aria-label="Subject" defaultValue={initial.subject || ""} aria-invalid={Boolean(errors.subject)} aria-describedby={errors.subject ? "subject-error" : undefined} required>
             <option value="">Select subject</option>
-            {[
-              "All Subjects",
-              "Mathematics",
-              "Science",
-              "English",
-              "Physics",
-              "Chemistry",
-              "Biology",
-              "Social Studies",
-              "Telugu",
-              "Hindi",
-              "MPC",
-              "BiPC",
-              "MEC",
-              "CEC",
-              "Other",
-            ].map((x) => (
+            {subjects.map((x) => (
               <option key={x}>{x}</option>
             ))}
           </select>
+          {errors.subject && <span id="subject-error" className="field-error">{errors.subject}</span>}
         </label>
       </div>
       <label>
         Preferred time
-        <select name="preferredTime" required defaultValue="">
+        <select name="preferredTime" required defaultValue="" aria-invalid={Boolean(errors.preferredTime)} aria-describedby={errors.preferredTime ? "preferred-time-error" : undefined}>
           <option value="">Select time</option>
-          <option>5:30 PM – 7:30 PM</option>
-          <option>6:00 PM – 8:30 PM</option>
-          <option>Morning (enquire)</option>
-          <option>Call to discuss</option>
+          {preferredTimes.map((value) => <option key={value}>{value}</option>)}
         </select>
+        {errors.preferredTime && <span id="preferred-time-error" className="field-error">{errors.preferredTime}</span>}
       </label>
       <button type="submit" className="button orange submit" disabled={pending}>
         {pending ? "Sending…" : "Send enquiry"}
       </button>
-      <p role="status">{status}</p>
+      {status && <p role={Object.keys(errors).some((key) => errors[key]) || status.includes("could not") || status.includes("unavailable") ? "alert" : "status"}>{status}</p>}
       {handoff && (
         <ExternalLink className="button outline" href={handoff}>
           Continue on WhatsApp
@@ -521,8 +530,8 @@ function FAQItem({ item }) {
 
 export function FAQ({ items = reference.faqs, extraFaqs = [] }) {
   const allItems = [
+    ...[...extraFaqs].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map((row) => ({ id: row.id, question: row.title, answer: row.description })),
     ...items,
-    ...extraFaqs.map((row) => ({ id: row.id, question: row.title, answer: row.description })),
   ];
   return (
     <section className="section cream" id="faq">

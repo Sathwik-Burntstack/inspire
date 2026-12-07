@@ -1,20 +1,20 @@
-import React from "react";
+﻿import React from "react";
 import { Link } from "react-router-dom";
 import Reviews from "../components/Reviews.jsx";
+import Highlights from "../components/Highlights.jsx";
 import { CTA } from "../components/Shared.jsx";
 import { GallerySection } from "./Gallery.jsx";
 import { ResultsSection, ContactDetails } from "./ContentPages.jsx";
-export default function Home({ onEnquire, results, reviews, heroImage }) {
+export default function Home({ onEnquire, results, reviews, heroImage, heroMobileImage, highlights = [], gallery = [] }) {
   return (
     <>
       <section
         className="hero"
         id="home"
-        style={
-          heroImage
-            ? { "--hero-photo": `url("${heroImage.replaceAll('"', "%22")}")` }
-            : undefined
-        }
+        style={{
+          ...(heroImage ? { "--hero-photo": `url("${heroImage.replaceAll('"', "%22")}")` } : {}),
+          ...(heroMobileImage ? { "--hero-photo-mobile": `url("${heroMobileImage.replaceAll('"', "%22")}")` } : {}),
+        }}
       >
         <div className="wrap hero-grid">
           <div className="hero-copy">
@@ -116,47 +116,14 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
         </div>
       </div>
 
-      <section className="section" id="about">
-        <div className="wrap split">
-          <div className="posterbox">
-            <img
-              src="/assets/posters/poster-02.jpg"
-              alt="Original Inspire Educational Institutions promotional poster"
-              loading="lazy"
-            />
-            <div className="badge">
-              {"✦ Since 2013"}
-              <br />
-              <small>{"Learn to Lead"}</small>
-            </div>
+      <section className="section why-home-intro">
+        <div className="wrap why-home-intro-inner">
+          <div>
+            <div className="kicker">WHY INSPIRE</div>
+            <h2>Small steps. <em>Stronger confidence.</em></h2>
+            <p>Personal attention, strong fundamentals, and regular practice help students move forward at their own pace.</p>
           </div>
-          <div className="">
-            <div className="kicker">{"01 / GET TO KNOW INSPIRE"}</div>
-            <h2>
-              {"Not just tuition."}
-              <br />
-              <em>{"A place to be understood."}</em>
-            </h2>
-            <p>
-              {
-                "Inspire Educational Institutions offers the focused support of a tuition centre in a familiar home-based setting in East Marredpally. We believe students learn better when they can ask questions freely and receive attention where they need it."
-              }
-            </p>
-            <p>
-              {
-                "Our approach combines textbook coverage, regular practice, doubt-clearing and exam-focused preparation to build lasting confidence."
-              }
-            </p>
-            <div className="checks">
-              <span>{"✓ Individual attention"}</span>
-              <span>{"✓ Subject-wise support"}</span>
-              <span>{"✓ Regular assessments"}</span>
-              <span>{"✓ Concept clarification"}</span>
-            </div>
-            <button className="textbtn" onClick={() => onEnquire()}>
-              {"Talk to us about your child's learning"}
-            </button>
-          </div>
+          <Link className="button outline" to="/why-inspire">Discover Why Inspire →</Link>
         </div>
       </section>
 
@@ -269,8 +236,8 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
                     decoding="async"
                   />
                 </div>
-                <strong>{"Telangana"}</strong>
-                <span>{"Intermediate Board"}</span>
+                <strong>{"Telangana SSC"}</strong>
+                <span>{"State board"}</span>
               </div>
               <div className="board-tile">
                 <div className="board-mark">
@@ -302,114 +269,14 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
               </div>
             </div>
             <p className="board-note">
-              {
-                "Telangana SSC support is also available to enquire about. Please confirm current board availability. "
-              }
+              {"Explore board options and ask about the right class. "}
               <a href="/assets/boards/SOURCES.txt">{"Logo credits"}</a>
             </p>
           </div>
         </div>
       </section>
 
-      <section className="section" id="why">
-        <div className="wrap">
-          <div className="center">
-            <div className="kicker">{"03 / THE INSPIRE EXPERIENCE"}</div>
-            <h2>
-              {"Why families choose Inspire: every student deserves"}
-              <br />
-              <em>{"their moment to shine."}</em>
-            </h2>
-            <p>
-              {
-                "Practical learning priorities designed around each student's progress."
-              }
-            </p>
-          </div>
-          <div className="features">
-            <article className="">
-              <i>{"◉"}</i>
-              <h3>{"Personal attention"}</h3>
-              <p>{"Small-batch learning and room to ask questions."}</p>
-              <div className="feature-extra">
-                <p>
-                  {
-                    "Students can ask questions in small batches and receive help where they need it most."
-                  }
-                </p>
-                <Link to="/about#personal-attention">{"Read more"}</Link>
-              </div>
-            </article>
-            <article className="">
-              <i>{"✦"}</i>
-              <h3>{"Subject-wise teachers"}</h3>
-              <p>{"Focused guidance across academic subjects."}</p>
-              <div className="feature-extra">
-                <p>
-                  {
-                    "Guidance is matched to the student's subjects and learning needs."
-                  }
-                </p>
-                <Link to="/about#subject-wise-teaching">{"Read more"}</Link>
-              </div>
-            </article>
-            <article className="">
-              <i>{"▤"}</i>
-              <h3>{"Chapter-wise tests"}</h3>
-              <p>
-                {"Regular assessments to identify and close learning gaps."}
-              </p>
-              <div className="feature-extra">
-                <p>
-                  {
-                    "Regular tests show which concepts need another look before exams."
-                  }
-                </p>
-                <Link to="/about#chapter-tests">{"Read more"}</Link>
-              </div>
-            </article>
-            <article className="">
-              <i>{"∑"}</i>
-              <h3>{"Maths & Science practice"}</h3>
-              <p>{"Consistent practice for strong fundamentals."}</p>
-              <div className="feature-extra">
-                <p>
-                  {
-                    "Step-by-step practice strengthens Maths and Science fundamentals."
-                  }
-                </p>
-                <Link to="/about#practice">{"Read more"}</Link>
-              </div>
-            </article>
-            <article className="">
-              <i>{"↗"}</i>
-              <h3>{"Exam-focused preparation"}</h3>
-              <p>{"Revision aligned with school examination patterns."}</p>
-              <div className="feature-extra">
-                <p>
-                  {
-                    "Revision follows school examination patterns and question types."
-                  }
-                </p>
-                <Link to="/about#exam-preparation">{"Read more"}</Link>
-              </div>
-            </article>
-            <article className="">
-              <i>{"♡"}</i>
-              <h3>{"Friendly environment"}</h3>
-              <p>{"Comfortable learning that encourages confidence."}</p>
-              <div className="feature-extra">
-                <p>
-                  {
-                    "A comfortable setting helps students speak up and learn confidently."
-                  }
-                </p>
-                <Link to="/about#learning-environment">{"Read more"}</Link>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
+      <Highlights items={highlights} />
 
       <section className="statement">
         <div className="wrap">
@@ -466,7 +333,7 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
         </div>
       </section>
 
-      <GallerySection preview />
+      <GallerySection preview extraPhotos={gallery} />
 
       <section className="section" id="timings">
         <div className="wrap split timings">
@@ -479,7 +346,7 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
             </h2>
             <p>
               {
-                "These evening options appear in Inspire's supplied promotional materials. Please confirm the current schedule, fees and available seats."
+                "Weekday evening batches and a Saturday language session support Classes 3–10 and Intermediate."
               }
             </p>
             <button className="button orange" onClick={() => onEnquire()}>
@@ -492,14 +359,14 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
               <span>{"◷"}</span>
             </div>
             <div>
-              <span>{"Batch option 01"}</span>
+              <span>{"Primary · Mon–Fri"}</span>
               <b>{"5:30 PM – 7:30 PM"}</b>
             </div>
             <div>
-              <span>{"Batch option 02"}</span>
+              <span>{"Middle, High & Inter · Mon–Fri"}</span>
               <b>{"6:00 PM – 8:30 PM"}</b>
             </div>
-            <small>{"Fees and subject allocation: please enquire."}</small>
+            <small>{"Saturday · all batches · 5:30–7:30 PM · languages. Up to 30 students per batch."}</small>
           </div>
         </div>
       </section>
@@ -520,7 +387,7 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
               <summary>{"Which classes can enquire?"}</summary>
               <p>
                 {
-                  "Classes 3–10 and Intermediate (MPC, BiPC, MEC, CEC) are listed in the supplied materials. Confirm subjects directly."
+                  "Classes 3–10 and Intermediate (MPC, BiPC, MEC, CEC) are covered. Contact Inspire to discuss the right subject plan."
                 }
               </p>
             </details>
@@ -528,7 +395,7 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
               <summary>{"Which boards are covered?"}</summary>
               <p>
                 {
-                  "CBSE, ICSE and SSC are frequently mentioned. Some posters also mention Cambridge and IB; please confirm current availability."
+                  "The programmes shown include CBSE, ICSE, Telangana SSC, Cambridge and IB. Contact Inspire for class details."
                 }
               </p>
             </details>
@@ -541,10 +408,10 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
               </p>
             </details>
             <details>
-              <summary>{"Is a free demo available?"}</summary>
+              <summary>{"Can I ask for a demo?"}</summary>
               <p>
                 {
-                  "You can enquire about a demo class. Please confirm whether a free demo is currently offered."
+                  "Yes. Ask Inspire about a demo class and the available time."
                 }
               </p>
             </details>
@@ -552,7 +419,7 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
               <summary>{"What are the fees?"}</summary>
               <p>
                 {
-                  "Current fees are not provided in the supplied materials. Contact the centre for details."
+                  "Fees depend on the class, subjects and batch. Contact Inspire for current details."
                 }
               </p>
             </details>
@@ -585,26 +452,12 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
               }
             </p>
           </div>
-          <div className="material-grid">
-            <article>
-              <div className="num">{"PRIMARY · CLASSES 3–5"}</div>
-              <h3>{"Build the foundations"}</h3>
-              <p>{"Maths, Science, Social Studies and Languages."}</p>
-            </article>
-            <article>
-              <div className="num">{"MIDDLE & HIGH · CLASSES 6–10"}</div>
-              <h3>{"Practice by subject"}</h3>
-              <p>
-                {
-                  "Maths, Physics, Chemistry, Biology, Social Studies, English, Telugu and Hindi."
-                }
-              </p>
-            </article>
-            <article>
-              <div className="num">{"INTERMEDIATE"}</div>
-              <h3>{"Stream-focused support"}</h3>
-              <p>{"MPC, BiPC, MEC and CEC."}</p>
-            </article>
+          <div className="subject-flash-grid">
+            {["Maths", "Science", "Social", "Hindi", "English", "Telugu", "MPC", "BiPC", "CEC", "MEC"].map((subject) => (
+              <Link key={subject} to={`/study-materials?subject=${encodeURIComponent(subject)}`}>
+                <span aria-hidden="true">✦</span><strong>{subject}</strong><small>Explore papers →</small>
+              </Link>
+            ))}
           </div>
           <div className="centerbtn">
             <Link className="button outline" to="/study-materials">
@@ -625,3 +478,6 @@ export default function Home({ onEnquire, results, reviews, heroImage }) {
     </>
   );
 }
+
+
+

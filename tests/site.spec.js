@@ -1,14 +1,15 @@
-import { test, expect } from "@playwright/test";
+﻿import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
-    localStorage.setItem("inspire_lead_saved", "yes"),
+    sessionStorage.setItem("inspire_popup_seen", "yes"),
   );
 });
 
 const routes = [
   "/",
   "/about",
+  "/why-inspire",
   "/classes",
   "/study-materials",
   "/results",
@@ -17,7 +18,7 @@ const routes = [
   "/contact",
 ];
 for (const width of [1440, 390]) {
-  test(`all eight pages share navigation and fit a ${width}px viewport`, async ({
+  test(`all public pages share navigation and fit a ${width}px viewport`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -32,7 +33,7 @@ for (const width of [1440, 390]) {
           .getByRole("button", { name: "Open navigation menu" })
           .click();
       const nav = page.getByRole("navigation", { name: "Primary navigation" });
-      await expect(nav.getByRole("link")).toHaveCount(8);
+      await expect(nav.getByRole("link")).toHaveCount(9);
       await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
       expect(
         await page.evaluate(
@@ -71,7 +72,7 @@ test("navigation works client-side, supports history and legacy HTML links", asy
   await expect(page.getByRole("table")).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Tuition Classes & Subjects" }),
+    page.getByRole("heading", { name: "Tuition Classes" }),
   ).toBeVisible();
 });
 
@@ -182,6 +183,14 @@ test("authorized admin can review captured leads and switch to content", async (
   await page.screenshot({ path: "test-results/admin-dashboard-mobile-dark.png", fullPage: true });
   await page.getByRole("button", { name: "Website content" }).click();
   await expect(page.getByRole("heading", { name: "Saved content" })).toBeVisible();
+  const editor = page.locator(".admin-editor");
+  await editor.locator("select").first().selectOption("paper");
+  await editor.getByLabel("Title").fill("Class 10 FA1 Mathematics");
+  await editor.locator(".admin-paper-fields select").first().selectOption("CBSE");
+  await editor.locator(".admin-paper-fields select").nth(1).selectOption("10");
+  await editor.getByLabel("Subject").fill("Mathematics");
+  await editor.getByRole("button", { name: "Save content" }).click();
+  await expect(editor.getByRole("alert")).toContainText("Choose a file before saving");
 });
 
 test("FAQ opens on hover, closes on leaving, and works by keyboard", async ({ page }) => {
@@ -200,71 +209,78 @@ test("FAQ opens on hover, closes on leaving, and works by keyboard", async ({ pa
   await expect(item).toHaveJSProperty("open", false);
 });
 
-test("classes, materials search, filters, preview, download and empty state work", async ({
-  page,
-  request,
-}) => {
+test("study material filters work independently and PDFs open", async ({ page }) => {
   await page.goto("/classes");
-  await page.getByRole("button", { name: "By subject", exact: true }).click();
-  await expect(page.locator(".offering-card")).toHaveCount(4);
-  await page.getByRole("button", { name: "Enquire about mathematics" }).click();
-  await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("combobox", { name: "Subject", exact: true }),
-  ).toHaveValue("Mathematics");
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".offering-card")).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Middle & High School Tuition" })).toBeVisible();
   await page.goto("/study-materials");
   await expect(page.locator(".resource-card")).toHaveCount(8);
-  await page
-    .getByRole("combobox", { name: "Class", exact: true })
-    .selectOption("Class 10");
-  await page
-    .getByRole("combobox", { name: "Subject", exact: true })
-    .selectOption("Mathematics");
+  await page.getByLabel("Class", { exact: true }).selectOption("10");
+  await expect(page.locator(".resource-card")).toHaveCount(3);
+  await page.getByLabel("Subject", { exact: true }).selectOption("Mathematics");
   await expect(page.locator(".resource-card")).toHaveCount(1);
-  await page.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("dialog").locator("iframe")).toHaveAttribute(
-    "src",
-    /quadratic/,
-  );
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByRole("dialog").locator("iframe")).toHaveAttribute("src", /quadratic/);
   await page.keyboard.press("Escape");
-  const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download PDF" }).click();
-  expect((await download).suggestedFilename()).toContain("quadratic");
+  await page.getByLabel("Board", { exact: true }).selectOption("CBSE");
+  await expect(page.getByRole("heading", { name: "No resources match these filters" })).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  for (const href of await page
-    .getByRole("link", { name: "Download PDF" })
-    .evaluateAll((elements) => elements.map((e) => e.getAttribute("href")))) {
-    const response = await request.get(href);
-    expect(response.ok()).toBe(true);
-    expect((await response.body()).subarray(0, 4).toString()).toBe("%PDF");
-  }
-  await page.getByRole("searchbox").fill("does-not-exist");
-  await expect(
-    page.getByRole("heading", { name: "No matching resources" }),
-  ).toBeVisible();
+  await page.getByLabel("Resource type").selectOption("Important Questions");
+  await expect(page.locator(".resource-card")).toHaveCount(2);
+  await page.getByRole("searchbox", { name: "Search" }).fill("polynomials");
+  await expect(page.locator(".resource-card")).toHaveCount(1);
+  await expect(page).toHaveURL(/type=Important/);
 });
 
-test("Google cards retain four-star feedback, scroll, pause and respect reduced motion", async ({
+test("published question papers appear in filters and the latest-paper notice", async ({ page }) => {
+  await page.route("**/rest/v1/site_content*", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    headers: { "access-control-allow-origin": "*" },
+    body: JSON.stringify([{
+      id: "00000000-0000-4000-8000-000000000010",
+      kind: "paper",
+      title: "Class 10 FA1 Mathematics",
+      description: "Question paper",
+      board: "CBSE",
+      class_level: "10",
+      subject: "Mathematics",
+      image_url: "/materials/class-9-maths-polynomials-practice-questions.pdf",
+      published: true,
+      created_at: "2026-12-07T08:00:00Z",
+    }]),
+  }));
+  await page.goto("/study-materials");
+  await expect(page.getByText("New paper: Class 10 FA1 Mathematics")).toBeVisible();
+  await expect(page.locator(".resource-card")).toHaveCount(9);
+  await page.getByLabel("Board", { exact: true }).selectOption("CBSE");
+  await page.getByLabel("Class", { exact: true }).selectOption("10");
+  await page.getByLabel("Subject", { exact: true }).selectOption("Mathematics");
+  await page.getByLabel("Resource type").selectOption("Question paper");
+  await expect(page.locator(".resource-card")).toHaveCount(1);
+  await expect(page.locator(".resource-card")).toContainText("FA1 Mathematics");
+});
+test("review cards loop without a visible scrollbar and respect reduced motion", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1000, height: 900 });
   await page.goto("/reviews");
-  await expect(page.locator(".review-card")).toHaveCount(5);
+  await expect(page.locator(".review-card")).toHaveCount(8);
   await expect(
     page.locator('.review-card .stars[aria-label="4 out of 5 stars"]'),
-  ).toHaveCount(1);
+  ).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "Read original review" }),
-  ).toHaveCount(5);
+  ).toHaveCount(4);
+  await page.locator(".review-grid").scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator(".review-grid").evaluate((node) => node.scrollLeft), { timeout: 5000 }).toBeGreaterThan(20);
   await page.getByRole("button", { name: "Next reviews" }).click();
   await expect
     .poll(() =>
       page.locator(".review-grid").evaluate((node) => node.scrollLeft),
     )
     .toBeGreaterThan(100);
+  const afterNext = await page.locator(".review-grid").evaluate((node) => node.scrollLeft);
   await expect(
     page.getByRole("button", { name: "Play review scrolling" }),
   ).toBeVisible();
@@ -273,14 +289,14 @@ test("Google cards retain four-star feedback, scroll, pause and respect reduced 
     .poll(() =>
       page.locator(".review-grid").evaluate((node) => node.scrollLeft),
     )
-    .toBeLessThan(5);
+    .toBeLessThan(afterNext);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".pause-reviews")).toBeDisabled();
 });
 
 test("gallery filters and accessible photo viewer work", async ({ page }) => {
   await page.goto("/gallery");
-  await expect(page.locator(".gallery-tile")).toHaveCount(13);
+  await expect(page.locator(".gallery-tile")).toHaveCount(3);
   await page.getByRole("button", { name: "Teaching", exact: true }).click();
   await expect(page.locator(".gallery-tile")).toHaveCount(1);
   await page
@@ -304,6 +320,8 @@ test("gallery filters and accessible photo viewer work", async ({ page }) => {
     "Guided study",
   );
   await page.keyboard.press("Escape");
+  await expect(page.locator("video")).toHaveCount(0);
+  await page.goto("/why-inspire");
   await expect(page.locator("video")).toHaveCount(9);
 });
 
@@ -315,12 +333,6 @@ test("enquiry validates and prepares a WhatsApp handoff without claiming a saved
     contentType: "application/json",
     body: JSON.stringify({ code: "PGRST205", message: "Table not found" }),
   }));
-  await page.addInitScript(() => {
-    window.open = (url) => {
-      window.__whatsapp = url;
-      return null;
-    };
-  });
   await page.goto("/contact");
   await page.getByLabel("Parent’s name").fill("Test Parent");
   await page.getByLabel("Phone number").fill("9876543210");
@@ -331,11 +343,26 @@ test("enquiry validates and prepares a WhatsApp handoff without claiming a saved
   await page.getByLabel("Preferred time").selectOption("Call to discuss");
   await page.getByRole("button", { name: "Send enquiry", exact: true }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: "press Send" }),
+    page.getByRole("alert").filter({ hasText: "press Send" }),
   ).toBeVisible();
-  const url = await page.evaluate(() => window.__whatsapp);
+  const url = await page.getByRole("link", { name: "Continue on WhatsApp" }).getAttribute("href");
   expect(decodeURIComponent(url)).toContain("Class: Class 10");
   expect(decodeURIComponent(url)).toContain("Subject: Mathematics");
+});
+
+test("enquiry shows field errors for invalid Indian contact details", async ({ page }) => {
+  await page.goto("/contact");
+  await page.getByRole("button", { name: "Send enquiry", exact: true }).click();
+  await expect(page.getByText("Enter your name.")).toBeVisible();
+  await expect(page.getByText("Enter a valid Indian mobile number", { exact: false })).toBeVisible();
+  await expect(page.getByText("Choose your student's class.")).toBeVisible();
+  await page.getByLabel("Parent’s name").fill("Asha Rao");
+  await page.getByLabel("Phone number").fill("+1 9876543210");
+  await page.getByRole("button", { name: "Send enquiry", exact: true }).click();
+  await expect(page.getByLabel("Phone number")).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Phone number").fill("9876543210");
+  await page.getByLabel("Phone number").blur();
+  await expect(page.getByLabel("Phone number")).toHaveValue("+91 98765 43210");
 });
 
 test("enquiry is saved privately when Supabase confirms the insert", async ({ page }) => {
@@ -354,11 +381,32 @@ test("enquiry is saved privately when Supabase confirms the insert", async ({ pa
   await expect(page.getByRole("status").filter({ hasText: "has been saved" })).toBeVisible();
   expect(submitted).toMatchObject({
     parent_name: "Test Parent",
-    phone: "9876543210",
+    phone: "+919876543210",
     student_class: "Class 10",
     subject: "Mathematics",
     source: "contact",
   });
+});
+
+test("enquiry still saves against the older ten-digit phone constraint", async ({ page }) => {
+  const phones = [];
+  await page.route("**/rest/v1/site_leads*", (route) => {
+    phones.push(route.request().postDataJSON().phone);
+    return route.fulfill(phones.length === 1 ? {
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "23514", message: 'violates check constraint "site_leads_phone_check"' }),
+    } : { status: 201, contentType: "application/json", body: "" });
+  });
+  await page.goto("/contact");
+  await page.getByLabel("Parent’s name").fill("Asha Rao");
+  await page.getByLabel("Phone number").fill("+91 98765 43210");
+  await page.getByLabel("Student’s class").selectOption("Class 10");
+  await page.getByLabel("Subject", { exact: true }).selectOption("Science");
+  await page.getByLabel("Preferred time").selectOption("Call to discuss");
+  await page.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(page.getByRole("status")).toContainText("has been saved");
+  expect(phones).toEqual(["+919876543210", "9876543210"]);
 });
 
 test("enquiry popup saves its lead with the dialog source", async ({ page }) => {
@@ -401,3 +449,4 @@ test("desktop and mobile visual captures", async ({ page }) => {
     fullPage: true,
   });
 });
+

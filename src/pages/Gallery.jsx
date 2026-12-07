@@ -30,29 +30,15 @@ const photos = [
     alt: "Students working in notebooks while seated on an outdoor terrace at Inspire",
     source: "https://maps.app.goo.gl/hS3LPoZiPXGovfJW6",
   },
-  {
-    src: "/assets/gallery/learning-space.jpg",
-    title: "Study materials",
-    category: "Learning spaces",
-    alt: "Open textbooks, papers, and a pencil case on a classroom desk",
-    source:
-      "https://www.pexels.com/photo/desk-with-papers-and-textbooks-in-classroom-5905437/",
-    credit: "Sample photo · Katerina Holmes",
-  },
-  ...Array.from({ length: 9 }, (_, i) => ({
-    src: `/assets/posters/poster-${String(i + 1).padStart(2, "0")}.jpg`,
-    title: `Inspire poster ${i + 1}`,
-    alt: `Original Inspire promotional poster ${i + 1}`,
-    category: "Posters",
-  })),
 ];
 
-export function GallerySection({ preview = false }) {
+export function GallerySection({ preview = false, extraPhotos = [] }) {
   const [filter, setFilter] = useState("All photos");
   const [active, setActive] = useState(null);
+  const allPhotos = [...extraPhotos.map((item) => ({ src: item.image_url, title: item.title, category: "Inspire photos", alt: item.description || item.title })), ...photos];
   const rows = preview
-    ? photos.slice(0, 3)
-    : photos.filter(
+    ? allPhotos.slice(0, 3)
+    : allPhotos.filter(
         (photo) => filter === "All photos" || photo.category === filter,
       );
   const item = active === null ? null : rows[active];
@@ -83,7 +69,7 @@ export function GallerySection({ preview = false }) {
               "Learning spaces",
               "Teaching",
               "Study activities",
-              "Posters",
+              "Inspire photos",
             ]}
             value={filter}
             onChange={setFilter}
@@ -111,36 +97,7 @@ export function GallerySection({ preview = false }) {
               Explore the full gallery
             </Link>
           </div>
-        ) : (
-          <>
-            <h3 className="videos-title">Shared promotional videos</h3>
-            <p>
-              Watch the original promotional clips shared by Inspire. Select a
-              video to play.
-            </p>
-            <div className="videos">
-              {Array.from({ length: 9 }, (_, i) => {
-                const id = String(i + 1).padStart(2, "0");
-                return (
-                  <video
-                    key={id}
-                    controls
-                    preload="none"
-                    playsInline
-                    poster={`/assets/videos/clip-${id}.jpg`}
-                    aria-label={`Inspire promotional video ${i + 1}`}
-                  >
-                    <source
-                      src={`/assets/videos/clip-${id}.mp4`}
-                      type="video/mp4"
-                    />
-                    Your browser does not support this video.
-                  </video>
-                );
-              })}
-            </div>
-          </>
-        )}
+        ) : null}
       </div>
       {item && (
         <Dialog
@@ -194,14 +151,14 @@ export function GallerySection({ preview = false }) {
   );
 }
 
-export default function Gallery() {
+export default function Gallery({ extraPhotos = [] }) {
   return (
     <>
       <PageHero
         title="Classroom Gallery"
-        intro="See the classroom, guided study sessions, and practice activities at Inspire, alongside our original posters and videos."
+        intro="See the classroom, guided study sessions, and practice activities at Inspire."
       />
-      <GallerySection />
+      <GallerySection extraPhotos={extraPhotos} />
     </>
   );
 }

@@ -26,14 +26,29 @@ on conflict (user_id) do nothing;
 
 create table if not exists public.site_content (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('hero', 'result', 'review', 'faq')),
+  kind text not null check (kind in ('hero', 'hero_mobile', 'result', 'review', 'faq', 'highlight', 'paper', 'poster', 'video', 'gallery')),
   title text not null,
   description text not null default '',
   image_url text,
   gender text check (gender in ('male', 'female')),
+  board text,
+  class_level text,
+  subject text,
+  rating integer check (rating between 1 and 5),
+  source_url text,
+  sort_order integer not null default 0,
   published boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table public.site_content add column if not exists gender text;
+alter table public.site_content add column if not exists board text;
+alter table public.site_content add column if not exists class_level text;
+alter table public.site_content add column if not exists subject text;
+alter table public.site_content add column if not exists rating integer;
+alter table public.site_content add column if not exists source_url text;
+alter table public.site_content add column if not exists sort_order integer not null default 0;
+alter table public.site_content drop constraint if exists site_content_kind_check;
+alter table public.site_content add constraint site_content_kind_check check (kind in ('hero', 'hero_mobile', 'result', 'review', 'faq', 'highlight', 'paper', 'poster', 'video', 'gallery'));
 alter table public.site_content enable row level security;
 grant select on public.site_content to anon, authenticated;
 grant insert, update, delete on public.site_content to authenticated;
@@ -58,8 +73,8 @@ create policy "Admins delete content" on public.site_content
   for delete to authenticated using ((select public.is_site_admin()));
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('site-media', 'site-media', true, 10485760,
-  array['image/jpeg', 'image/png', 'image/webp'])
+values ('site-media', 'site-media', true, 52428800,
+  array['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'video/mp4'])
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
@@ -82,7 +97,7 @@ create policy "Admins delete site media" on storage.objects
 create table if not exists public.site_leads (
   id uuid primary key default gen_random_uuid(),
   parent_name text not null check (char_length(trim(parent_name)) between 1 and 80),
-  phone text not null check (phone ~ '^[6-9][0-9]{9}$'),
+  phone text not null check (phone ~ '^\+91[6-9][0-9]{9}$'),
   student_class text not null check (char_length(student_class) between 1 and 60),
   subject text not null check (char_length(subject) between 1 and 80),
   preferred_time text not null check (char_length(preferred_time) between 1 and 80),
@@ -90,6 +105,9 @@ create table if not exists public.site_leads (
   status text not null default 'new' check (status in ('new', 'contacted', 'closed')),
   created_at timestamptz not null default now()
 );
+alter table public.site_leads drop constraint if exists site_leads_phone_check;
+update public.site_leads set phone = '+91' || phone where phone ~ '^[6-9][0-9]{9}$';
+alter table public.site_leads add constraint site_leads_phone_check check (phone ~ '^\+91[6-9][0-9]{9}$');
 alter table public.site_leads enable row level security;
 revoke all on public.site_leads from anon, authenticated;
 grant insert (parent_name, phone, student_class, subject, preferred_time, source)

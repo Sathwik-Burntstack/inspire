@@ -7,11 +7,12 @@ test("all routes use the single React entry point", async ({
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() =>
-    localStorage.setItem("inspire_lead_saved", "yes"),
+    sessionStorage.setItem("inspire_popup_seen", "yes"),
   );
   for (const route of [
     "/",
     "/about",
+    "/why-inspire",
     "/classes",
     "/study-materials",
     "/results",
@@ -28,6 +29,7 @@ test("all routes use the single React entry point", async ({
   for (const name of [
     "index",
     "about",
+    "why-inspire",
     "classes",
     "study-materials",
     "results",
