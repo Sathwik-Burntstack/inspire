@@ -5,6 +5,8 @@ import App from "./App.jsx";
 import StartupBoundary from "./components/StartupBoundary.jsx";
 import "../style.css";
 import "./react.css";
+import "./admin-theme.css";
+import "./theme.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

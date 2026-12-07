@@ -3,7 +3,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|materials/|fonts/|supabase-config\\.js).*)",
+      "source": "/((?!assets/|materials/|fonts/).*)",
       "destination": "/index.html"
     }
   ]

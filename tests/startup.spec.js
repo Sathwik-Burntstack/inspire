@@ -1,19 +1,11 @@
 import { test, expect } from "@playwright/test";
 
-test("all page entries bypass the legacy script even when its cached copy crashes", async ({
+test("all routes use the single React entry point", async ({
   page,
   request,
 }) => {
-  let legacyRequests = 0;
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/app.js*", (route) => {
-    legacyRequests++;
-    return route.fulfill({
-      contentType: "application/javascript",
-      body: 'document.getElementById("old-modal").addEventListener("click", () => {});',
-    });
-  });
   await page.addInitScript(() =>
     localStorage.setItem("inspire_lead_saved", "yes"),
   );
@@ -26,6 +18,7 @@ test("all page entries bypass the legacy script even when its cached copy crashe
     "/reviews",
     "/gallery",
     "/contact",
+    "/faq",
   ]) {
     const response = await page.goto(route);
     expect(response.headers()["cache-control"]).toContain("no-store");
@@ -44,10 +37,8 @@ test("all page entries bypass the legacy script even when its cached copy crashe
     "faq",
   ]) {
     const html = await (await request.get(`/${name}.html`)).text();
-    expect(html).toContain('src="/src/main.jsx"');
-    expect(html).not.toContain('src="/app.js"');
+    expect(html).toMatch(/src="\/src\/main\.jsx(?:\?[^\"]*)?"/);
   }
-  expect(legacyRequests).toBe(0);
   expect(errors).toEqual([]);
 });
 

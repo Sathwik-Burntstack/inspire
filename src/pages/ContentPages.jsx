@@ -13,7 +13,7 @@ import {
   whatsapp,
 } from "../components/Shared.jsx";
 
-export function About({ onEnquire }) {
+export function About({ onEnquire, faqs = [] }) {
   const ids = [
     "personal-attention",
     "learning-environment",
@@ -25,8 +25,8 @@ export function About({ onEnquire }) {
   return (
     <>
       <PageHero
-        title="Meet Our Teacher"
-        label="About"
+        title="About Us"
+        label="About Us"
         intro="Get to know Inspire’s teaching approach and the support students receive in East Marredpally."
       />
       <section className="section">
@@ -131,7 +131,7 @@ export function About({ onEnquire }) {
           </div>
         </div>
       </section>
-      <FAQ />
+      <FAQ extraFaqs={faqs} />
       <CTA onEnquire={onEnquire} />
     </>
   );
@@ -500,7 +500,8 @@ export function Contact({ onEnquire }) {
               <h3>What happens next?</h3>
               <ul className="check-list">
                 <li>Share a few details in the enquiry form.</li>
-                <li>Send the prepared message on WhatsApp.</li>
+                <li>We save your enquiry for the team to review.</li>
+                <li>You can also continue the conversation on WhatsApp.</li>
                 <li>
                   Speak with Inspire to confirm subjects, timings, and a demo.
                 </li>

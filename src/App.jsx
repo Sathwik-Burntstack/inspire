@@ -10,9 +10,11 @@ import {
 import Reviews from "./components/Reviews.jsx";
 import Home from "./pages/Home.jsx";
 import { About, Classes, Results, Contact } from "./pages/ContentPages.jsx";
+import Faq from "./pages/Faq.jsx";
 import Materials from "./pages/Materials.jsx";
 import Gallery from "./pages/Gallery.jsx";
 import { useContent } from "./useContent.js";
+import { useTheme } from "./useTheme.js";
 
 const Admin = lazy(() => import("./components/Admin.jsx"));
 
@@ -22,7 +24,7 @@ const metadata = {
     "Personal guidance, strong fundamentals, and regular practice for Classes 3–10 and Intermediate at Inspire Educational Institutions.",
   ],
   "/about": [
-    "About Our Tuition & Teaching Approach",
+    "About Us & Teaching Approach",
     "Discover our teaching approach, personal attention, concept-based learning, regular practice, and parent communication.",
   ],
   "/classes": [
@@ -49,6 +51,11 @@ const metadata = {
     "Contact Inspire",
     "Find Inspire opposite HMWS Water Tank in East Marredpally, Secunderabad. Call, send a WhatsApp enquiry, or get directions.",
   ],
+  "/faq": [
+    "Frequently Asked Questions",
+    "Answers to common questions about Inspire tuition classes, teaching, fees, batches, and enrolment.",
+  ],
+  "/admin": ["Admin panel", "Sign in to manage Inspire website content."],
 };
 
 function RouteEffects() {
@@ -87,21 +94,24 @@ function LegacyRedirect() {
   return (
     <Navigate
       replace
-      to={`${path === "/index" ? "/" : path === "/faq" ? "/about" : path}${search}${path === "/faq" ? "#faq" : hash}`}
+      to={`${path === "/index" ? "/" : path}${search}${hash}`}
     />
   );
 }
 
 export default function App() {
   const [enquiry, setEnquiry] = useState(null);
-  const [adminRequested, setAdminRequested] = useState(false);
+  const location = useLocation();
   const content = useContent();
+  const theme = useTheme();
   const onEnquire = (initial = {}) =>
     setEnquiry(initial?.subject ? { subject: initial.subject } : {});
   const results = content.rows.filter((row) => row.kind === "result");
   const reviews = content.rows.filter((row) => row.kind === "review");
   const heroImage = content.rows.find((row) => row.kind === "hero")?.image_url;
+  const faqs = content.rows.filter((row) => row.kind === "faq");
   useEffect(() => {
+    if (location.pathname === "/admin") return;
     let saved = false;
     try {
       saved = localStorage.getItem("inspire_lead_saved") === "yes";
@@ -118,10 +128,10 @@ export default function App() {
         setEnquiry({});
     }, 4800);
     return () => clearTimeout(timer);
-  }, []);
+  }, [location.pathname]);
   return (
     <>
-      <Header onEnquire={onEnquire} />
+      <Header onEnquire={onEnquire} theme={theme} />
       <RouteEffects />
       <main id="main-content" tabIndex={-1}>
         <Routes>
@@ -136,7 +146,7 @@ export default function App() {
               />
             }
           />
-          <Route path="/about" element={<About onEnquire={onEnquire} />} />
+          <Route path="/about" element={<About onEnquire={onEnquire} faqs={faqs} />} />
           <Route path="/classes" element={<Classes onEnquire={onEnquire} />} />
           <Route
             path="/study-materials"
@@ -162,6 +172,11 @@ export default function App() {
           />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/contact" element={<Contact onEnquire={onEnquire} />} />
+          <Route
+            path="/faq"
+            element={<Faq onEnquire={onEnquire} faqs={faqs} />}
+          />
+          <Route path="/admin" element={<Suspense fallback={<p className="wrap" role="status">Loading admin panel…</p>}><Admin content={content} theme={theme} /></Suspense>} />
           {[
             "index",
             "about",
@@ -179,7 +194,6 @@ export default function App() {
               element={<LegacyRedirect />}
             />
           ))}
-          <Route path="/faq" element={<Navigate replace to="/about#faq" />} />
           <Route
             path="*"
             element={
@@ -193,32 +207,13 @@ export default function App() {
             }
           />
         </Routes>
-        {content.error && (
+        {content.error && location.pathname !== "/admin" && (
           <p className="wrap content-error" role="status">
             {content.error}
           </p>
         )}
       </main>
-      {adminRequested ? (
-        <Suspense
-          fallback={
-            <p className="wrap" role="status">
-              Loading content manager…
-            </p>
-          }
-        >
-          <Admin content={content} />
-        </Suspense>
-      ) : (
-        <section className="admin-section">
-          <div className="wrap">
-            <button className="textbtn" onClick={() => setAdminRequested(true)}>
-              Admin panel
-            </button>
-          </div>
-        </section>
-      )}
-      <Footer onEnquire={onEnquire} />
+      <Footer onEnquire={onEnquire} showContactControls={location.pathname !== "/admin"} />
       {enquiry && (
         <EnquiryDialog initial={enquiry} onClose={() => setEnquiry(null)} />
       )}

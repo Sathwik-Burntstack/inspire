@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import reference from "../data/reference.json";
+import { supabase } from "../lib/supabase.js";
 
 export const navItems = [
   ["/", "Home"],
-  ["/about", "About"],
+  ["/about", "About Us"],
   ["/classes", "Classes"],
   ["/study-materials", "Study Materials"],
   ["/results", "Results"],
@@ -23,7 +24,34 @@ export function ExternalLink({ children, ...props }) {
   );
 }
 
-export function Header({ onEnquire }) {
+function ThemeSwitcher({ theme }) {
+  const next = theme.active === "dark" ? "light" : "dark";
+  return (
+    <div className="site-theme-switcher" role="group" aria-label="Site appearance">
+      <button
+        type="button"
+        className="site-theme-mode"
+        aria-label={`Switch to ${next} mode`}
+        title={`Switch to ${next} mode`}
+        onClick={() => theme.choose(next)}
+      >
+        <span aria-hidden="true">{theme.active === "dark" ? "☾" : "☀"}</span>
+        {theme.active === "dark" ? "Dark" : "Light"}
+      </button>
+      <button
+        type="button"
+        className="site-theme-auto"
+        aria-pressed={theme.preference === "auto"}
+        title="Follow device appearance"
+        onClick={() => theme.choose("auto")}
+      >
+        Auto
+      </button>
+    </div>
+  );
+}
+
+export function Header({ onEnquire, theme }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const menuRef = useRef(null);
@@ -74,6 +102,7 @@ export function Header({ onEnquire }) {
             Enquire
           </button>
         </nav>
+        <ThemeSwitcher theme={theme} />
         <button className="navcta" onClick={onEnquire}>
           Enquire
         </button>
@@ -92,7 +121,7 @@ export function Header({ onEnquire }) {
   );
 }
 
-export function Footer({ onEnquire }) {
+export function Footer({ onEnquire, showContactControls = true }) {
   return (
     <>
       <footer>
@@ -118,7 +147,8 @@ export function Footer({ onEnquire }) {
                 {label}
               </Link>
             ))}
-            <Link to="/about#faq">Frequently asked questions</Link>
+            <Link to="/faq">Frequently asked questions</Link>
+            <Link to="/admin">Admin sign in</Link>
           </div>
           <div>
             <b>Contact</b>
@@ -133,18 +163,20 @@ export function Footer({ onEnquire }) {
           <span>Learn to Lead · Since 2013</span>
         </div>
       </footer>
-      <ExternalLink
-        className="whatsapp-float"
-        href={whatsapp}
-        aria-label="Chat with Inspire on WhatsApp"
-      >
-        <img src="/assets/whatsapp.svg" width="30" height="30" alt="" />
-      </ExternalLink>
-      <div className="mobilebar">
-        <a href="tel:+919912342261">Call</a>
-        <ExternalLink href={whatsapp}>WhatsApp</ExternalLink>
-        <button onClick={onEnquire}>Enquire</button>
-      </div>
+      {showContactControls && <>
+        <ExternalLink
+          className="whatsapp-float"
+          href={whatsapp}
+          aria-label="Chat with Inspire on WhatsApp"
+        >
+          <img src="/assets/whatsapp.svg" width="30" height="30" alt="" />
+        </ExternalLink>
+        <div className="mobilebar">
+          <a href="tel:+919912342261">Call</a>
+          <ExternalLink href={whatsapp}>WhatsApp</ExternalLink>
+          <button onClick={onEnquire}>Enquire</button>
+        </div>
+      </>}
     </>
   );
 }
@@ -258,7 +290,7 @@ export function Dialog({
   );
 }
 
-export function EnquiryForm({ initial = {}, onSuccess }) {
+export function EnquiryForm({ initial = {}, onSuccess, source = "contact" }) {
   const [status, setStatus] = useState("");
   const [pending, setPending] = useState(false);
   const [handoff, setHandoff] = useState("");
@@ -270,8 +302,20 @@ export function EnquiryForm({ initial = {}, onSuccess }) {
     const url = `${whatsapp}?text=${encodeURIComponent(`Hello Inspire, I would like to enquire about tuition.\nParent: ${data.parentName}\nPhone: ${data.phone}\nClass: ${data.studentClass}\nSubject: ${data.subject}\nPreferred time: ${data.preferredTime}`)}`;
     setHandoff(url);
     try {
-      const endpoint = import.meta.env.VITE_LEAD_ENDPOINT;
-      if (endpoint) {
+      let saved = false;
+      if (supabase) {
+        const { error } = await supabase.from("site_leads").insert({
+          parent_name: data.parentName.trim(),
+          phone: data.phone.trim(),
+          student_class: data.studentClass,
+          subject: data.subject,
+          preferred_time: data.preferredTime,
+          source,
+        });
+        if (error) throw error;
+        saved = true;
+      } else if (import.meta.env.VITE_LEAD_ENDPOINT) {
+        const endpoint = import.meta.env.VITE_LEAD_ENDPOINT;
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -280,6 +324,9 @@ export function EnquiryForm({ initial = {}, onSuccess }) {
         });
         if (!response.ok || (await response.json()).status !== "success")
           throw new Error("save");
+        saved = true;
+      }
+      if (saved) {
         try {
           localStorage.setItem("inspire_lead_saved", "yes");
         } catch {
@@ -296,8 +343,9 @@ export function EnquiryForm({ initial = {}, onSuccess }) {
         );
       }
     } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
       setStatus(
-        "We couldn’t save your enquiry. Please use the WhatsApp link below or call +91 99123 42261.",
+        "We couldn’t save your enquiry. Continue in WhatsApp and press Send, or call +91 99123 42261.",
       );
     } finally {
       setPending(false);
@@ -422,7 +470,7 @@ export function EnquiryDialog({ onClose, initial }) {
         <div className="kicker">LET’S GET STARTED</div>
         <h2>Enquire about a demo</h2>
         <p>Just a few details. No account needed.</p>
-        <EnquiryForm initial={initial} />
+        <EnquiryForm initial={initial} source="dialog" />
       </div>
     </Dialog>
   );
@@ -445,7 +493,37 @@ export function FilterButtons({ label, options, value, onChange }) {
   );
 }
 
-export function FAQ({ items = reference.faqs }) {
+function FAQItem({ item }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      open={open}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setOpen(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") setOpen(false);
+      }}
+    >
+      <summary onClick={(event) => {
+        event.preventDefault();
+        setOpen((current) => !current);
+      }}>{item.question}</summary>
+      <p>{item.answer}</p>
+      {item.id === "faq-5" && (
+        <Link className="textbtn" to="/classes#schedule">
+          View batch timings
+        </Link>
+      )}
+    </details>
+  );
+}
+
+export function FAQ({ items = reference.faqs, extraFaqs = [] }) {
+  const allItems = [
+    ...items,
+    ...extraFaqs.map((row) => ({ id: row.id, question: row.title, answer: row.description })),
+  ];
   return (
     <section className="section cream" id="faq">
       <div className="wrap split faq">
@@ -459,17 +537,7 @@ export function FAQ({ items = reference.faqs }) {
           <p>Classes, teaching, fees, and the everyday details.</p>
         </div>
         <div>
-          {items.map((item) => (
-            <details key={item.id}>
-              <summary>{item.question}</summary>
-              <p>{item.answer}</p>
-              {item.id === "faq-5" && (
-                <Link className="textbtn" to="/classes#schedule">
-                  View batch timings
-                </Link>
-              )}
-            </details>
-          ))}
+          {allItems.map((item) => <FAQItem key={item.id} item={item} />)}
         </div>
       </div>
     </section>

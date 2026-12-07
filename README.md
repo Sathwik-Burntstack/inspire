@@ -29,12 +29,15 @@ npm test            # Browser tests; installed Chrome required
 - `/reviews`: Five original Google review excerpts, real ratings, dates, source links, and a horizontal carousel.
 - `/gallery`: Reference photos, category filters, keyboard-accessible viewer, nine original posters and nine videos.
 - `/contact`: Enquiry form, phone/WhatsApp contact, address, exact Google Maps business pin.
+- `/faq`: Frequently asked questions.
+- `/admin`: Separate admin sign-in and content manager.
 
-Old `.html` URLs redirect to their React routes. `/faq` and `/faq.html` redirect to `/about#faq`. In-app navigation supports browser history.
+Old `.html` URLs redirect to their React routes. In-app navigation supports browser history.
 
 ## Source files
 
-- `src/main.jsx`: React entry point, loaded directly by every HTML page. `app.js` is only a legacy compatibility stub and is no longer requested by the site.
+- `index.html`: Minimal Vite document that mounts the React app. Page content lives in JSX.
+- `src/main.jsx`: React entry point for all routes.
 - `src/App.jsx`: Routes, metadata, enquiry state, and shared layout.
 - `src/components/`: Navbar/footer, dialog/form, reviews, and admin UI.
 - `src/pages/`: React pages.
@@ -46,7 +49,7 @@ Old `.html` URLs redirect to their React routes. `/faq` and `/faq.html` redirect
 - `public/materials/`: Downloadable sample PDFs.
 - `public/fonts/`: Locally hosted DM Sans and Outfit with licenses.
 
-The original root `assets/` files are retained. Update `public/assets/` for React public media. The original CSS hero background still uses root `assets/hero-reference.jpg` through Vite; an uploaded Supabase hero overrides it.
+Update `public/assets/` for React public media. The CSS hero background uses `/assets/hero-reference.jpg`; an uploaded Supabase hero overrides it.
 
 ## Google reviews
 
@@ -56,21 +59,27 @@ Cards show unchanged short excerpts, original reviewer display names, actual rat
 
 Cards advance horizontally every five seconds while visible. Hover/focus pauses them; manual controls and touch stop autoplay. Reduced-motion preferences are respected.
 
-## Enquiry form
+## Enquiry form and leads
 
-The default form prepares a WhatsApp message to **+91 99123 42261**. The visitor must press **Send** in WhatsApp. A visible handoff link remains if the popup is blocked. The UI does not claim a lead was saved without backend confirmation.
+The contact form and enquiry popup save submissions to the private Supabase `site_leads` table. The admin can review them on `/admin`, mark them as contacted or closed, and delete them. Visitors may submit leads but cannot read them. A WhatsApp link remains available, and the form only says a lead was saved after the database confirms it. If saving fails, the visitor can continue in WhatsApp and must press **Send** there.
 
 The enquiry popup appears after 4.8 seconds unless this browser has recorded a successful backend save. It avoids interrupting another dialog or someone completing a form.
 
-For durable storage, set `VITE_LEAD_ENDPOINT` in `.env.local` to your same-origin POST endpoint. Validate inputs server-side and return `{ "status": "success" }` only after saving. The client times out after 15 seconds and offers WhatsApp as a fallback. No production endpoint is configured in this checkout.
+Run the latest `supabase-setup.sql` in the project SQL Editor to create the `site_leads` table and its row level security policies. The optional `VITE_LEAD_ENDPOINT` is used only when Supabase is not configured.
 
 ## Supabase content manager
 
-The existing `supabase-setup.sql` remains compatible. Set up owner authentication, row-level security, and the `site-media` bucket using that file.
+The project URL and publishable key are configured in the gitignored `.env.local`. This is a Vite React app, so browser configuration uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the same values in your deployment provider and rebuild there. `@supabase/supabase-js` and `@supabase/ssr` are installed; this client-rendered app uses `supabase-js` directly. The `@supabase/supabase-client-nextjs` shadcn block is for Next.js and does not fit this app.
 
-Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`, or edit `public/supabase-config.js`. Use only the browser-safe publishable/anon key; never expose a service-role key. The root `supabase-config.js` is retained as a legacy copy; React reads the public copy.
+To activate the admin account:
 
-Open **Admin panel** at the foot of any page to sign in, upload a hero photo, publish an achievement, or add owner-approved feedback. Existing browser-local project settings are supported. Admin code loads only when opened. Supabase policies enforce write access.
+1. In the Supabase project, create an email/password user in **Authentication → Users** for `inspire@admin.com`. Set the password privately there; this repository does not store it.
+2. Run [`supabase-setup.sql`](supabase-setup.sql) in the project SQL Editor. It grants that Auth user admin rights, creates `site_content` and `site_leads`, enables row level security, and creates the `site-media` storage bucket. Rerun the file after updates; it is safe to repeat. If the SQL is run before the user exists, run it again after creating the user.
+3. Open `/admin` and sign in. The admin can review leads, add, edit, publish, unpublish, and delete hero photos, achievements, owner-approved feedback, and FAQ answers. Only published content appears publicly. The admin route loads on demand.
+
+The whole site, including the admin page, has Auto, Light, and Dark appearances. Use the header controls on any page or the admin Appearance control. Auto follows the device's color scheme as it changes; manual choices are saved in that browser. Dark mode uses charcoal and black surfaces with Inspire's orange accent.
+
+The publishable key is safe for browser use; a service-role key must never be added to frontend files. Admin writes are enforced by database and storage policies, not by the React interface.
 
 Owner-entered feedback is labeled **Shared by Inspire**, without invented Google provenance or star ratings. Sourced Google reviews are maintained in `src/data/reviews.json`.
 
@@ -84,6 +93,6 @@ Gallery photos retain their original source links in the viewer. The stock learn
 
 Deploy **`dist/`** after `npm run build`, not the raw source. `vercel.json` configures the build and application route fallback. `public/_redirects` supports Netlify. Other hosts should serve `index.html` for application routes and serve assets, fonts, and materials as static files.
 
-Browser checks cover eight desktop/mobile routes, navigation/history, legacy links, class filtering, material filtering/preview/download, review attribution and scrolling, reduced motion, gallery controls, and WhatsApp handoff. Live Supabase writes and live lead delivery require a configured backend and are not verified by these local checks.
+Browser checks cover desktop/mobile routes, navigation/history, legacy links, class filtering, material filtering/preview/download, review attribution and scrolling, reduced motion, gallery controls, and WhatsApp handoff. Live Supabase writes and live lead delivery require backend setup and are not verified by these local checks.
 
-Startup regression checks also simulate the old `app.js` that crashes on missing DOM elements: no page requests that script anymore. Development responses disable caching, and a failed module load or React render shows a recovery message instead of an empty white page.
+Startup regression checks verify every route uses the single JSX entry point. Development responses disable caching, and a failed module load or React render shows a recovery message instead of an empty white page.

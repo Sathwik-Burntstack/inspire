@@ -55,12 +55,17 @@ test("navigation works client-side, supports history and legacy HTML links", asy
   await page.evaluate(() => (window.__navigationMarker = 1));
   await page
     .getByRole("navigation")
-    .getByRole("link", { name: "About", exact: true })
+    .getByRole("link", { name: "About Us", exact: true })
     .click();
   await expect(page).toHaveURL(/\/about$/);
   expect(await page.evaluate(() => window.__navigationMarker)).toBe(1);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
+  await page.goto("/faq.html");
+  await expect(page).toHaveURL(/\/faq$/);
+  await expect(
+    page.getByRole("heading", { name: "Frequently Asked Questions" }),
+  ).toBeVisible();
   await page.goto("/classes.html#schedule");
   await expect(page).toHaveURL(/\/classes#schedule$/);
   await expect(page.getByRole("table")).toBeVisible();
@@ -82,6 +87,117 @@ test("mobile menu closes after selecting a page", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Open navigation menu" }),
   ).toHaveAttribute("aria-expanded", "false");
+});
+
+test("admin has a separate login page without project key fields", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("main").getByRole("heading", { name: "Admin panel" })).toHaveCount(0);
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Admin panel" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Admin email" })).toHaveValue("inspire@admin.com");
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByLabel("Supabase project URL")).toHaveCount(0);
+  await expect(page.getByLabel("Publishable key")).toHaveCount(0);
+  await expect(page.locator(".whatsapp-float, .mobilebar")).toHaveCount(0);
+  const card = await page.locator(".admin-login").boundingBox();
+  expect(Math.abs(card.x + card.width / 2 - 640)).toBeLessThan(35);
+  const panel = page.locator(".admin-page");
+  await expect(panel).toHaveAttribute("data-theme", "light");
+  await page.screenshot({ path: "test-results/admin-light-desktop.png", fullPage: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(panel).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await page.locator(".site-header").evaluate((header) => getComputedStyle(header).backgroundColor)).toBe("rgb(17, 18, 20)");
+  await page.screenshot({ path: "test-results/admin-dark-desktop.png", fullPage: true });
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await expect(panel).toHaveAttribute("data-theme", "light");
+  expect(await page.locator(".site-header").evaluate((header) => getComputedStyle(header).backgroundColor)).toBe("rgb(255, 255, 255)");
+  await page.reload();
+  await expect(panel).toHaveAttribute("data-theme", "light");
+  await page.locator(".admin-theme-options").getByRole("button", { name: "Auto", exact: true }).click();
+  await expect(panel).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(panel).toHaveAttribute("data-theme", "light");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: "test-results/admin-light-mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await page.screenshot({ path: "test-results/admin-dark-mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Open navigation menu" }).click();
+  expect(await page.getByRole("navigation", { name: "Primary navigation" }).evaluate((nav) => getComputedStyle(nav).backgroundColor)).toBe("rgb(17, 18, 20)");
+  await page.getByRole("link", { name: "Inspire home" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("authorized admin can review captured leads and switch to content", async ({ page }) => {
+  let updatedLead;
+  await page.addInitScript(() => {
+    localStorage.setItem("sb-ruivtmstipexhnimktof-auth-token", JSON.stringify({
+      access_token: "test-token",
+      refresh_token: "test-refresh",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: 4102444800,
+      user: { id: "00000000-0000-4000-8000-000000000001", email: "inspire@admin.com", role: "authenticated", aud: "authenticated" },
+    }));
+  });
+  const headers = { "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" };
+  await page.route("**/rest/v1/rpc/is_site_admin*", (route) => route.fulfill({ status: 200, contentType: "application/json", headers, body: "true" }));
+  await page.route("**/rest/v1/site_content*", (route) => route.fulfill({ status: 200, contentType: "application/json", headers, body: "[]" }));
+  await page.route("**/rest/v1/site_leads*", (route) => {
+    if (route.request().method() === "PATCH") {
+      updatedLead = route.request().postDataJSON();
+      return route.fulfill({ status: 204, headers, body: "" });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { ...headers, "content-range": "0-0/1" },
+      body: JSON.stringify([{
+      id: "00000000-0000-4000-8000-000000000002",
+      parent_name: "Test Parent",
+      phone: "9876543210",
+      student_class: "Class 10",
+      subject: "Mathematics",
+      preferred_time: "Call to discuss",
+      source: "contact",
+      status: "new",
+      created_at: "2026-12-07T08:00:00Z",
+      }]),
+    });
+  });
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Captured leads" })).toBeVisible();
+  await expect(page.locator(".admin-lead-card")).toContainText("Test Parent");
+  await expect(page.locator(".admin-lead-card")).toContainText("Mathematics");
+  await page.locator(".admin-lead-actions select").selectOption("contacted");
+  await expect(page.getByRole("status").filter({ hasText: "Lead updated" })).toBeVisible();
+  expect(updatedLead).toEqual({ status: "contacted" });
+  await page.screenshot({ path: "test-results/admin-dashboard.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: "test-results/admin-dashboard-mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await expect(page.locator(".admin-page")).toHaveAttribute("data-theme", "dark");
+  await page.screenshot({ path: "test-results/admin-dashboard-mobile-dark.png", fullPage: true });
+  await page.getByRole("button", { name: "Website content" }).click();
+  await expect(page.getByRole("heading", { name: "Saved content" })).toBeVisible();
+});
+
+test("FAQ opens on hover, closes on leaving, and works by keyboard", async ({ page }) => {
+  await page.goto("/faq");
+  const item = page.locator(".faq details").first();
+  const question = item.locator("summary");
+  await expect(item).toHaveJSProperty("open", false);
+  await question.hover();
+  await expect(item).toHaveAttribute("open", "");
+  await page.mouse.move(0, 0);
+  await expect(item).toHaveJSProperty("open", false);
+  await question.focus();
+  await page.keyboard.press("Enter");
+  await expect(item).toHaveAttribute("open", "");
+  await page.keyboard.press("Enter");
+  await expect(item).toHaveJSProperty("open", false);
 });
 
 test("classes, materials search, filters, preview, download and empty state work", async ({
@@ -194,6 +310,11 @@ test("gallery filters and accessible photo viewer work", async ({ page }) => {
 test("enquiry validates and prepares a WhatsApp handoff without claiming a saved lead", async ({
   page,
 }) => {
+  await page.route("**/rest/v1/site_leads*", (route) => route.fulfill({
+    status: 404,
+    contentType: "application/json",
+    body: JSON.stringify({ code: "PGRST205", message: "Table not found" }),
+  }));
   await page.addInitScript(() => {
     window.open = (url) => {
       window.__whatsapp = url;
@@ -215,6 +336,48 @@ test("enquiry validates and prepares a WhatsApp handoff without claiming a saved
   const url = await page.evaluate(() => window.__whatsapp);
   expect(decodeURIComponent(url)).toContain("Class: Class 10");
   expect(decodeURIComponent(url)).toContain("Subject: Mathematics");
+});
+
+test("enquiry is saved privately when Supabase confirms the insert", async ({ page }) => {
+  let submitted;
+  await page.route("**/rest/v1/site_leads*", async (route) => {
+    submitted = route.request().postDataJSON();
+    await route.fulfill({ status: 201, contentType: "application/json", body: "" });
+  });
+  await page.goto("/contact");
+  await page.getByLabel("Parent’s name").fill("Test Parent");
+  await page.getByLabel("Phone number").fill("9876543210");
+  await page.getByLabel("Student’s class").selectOption("Class 10");
+  await page.getByRole("combobox", { name: "Subject", exact: true }).selectOption("Mathematics");
+  await page.getByLabel("Preferred time").selectOption("Call to discuss");
+  await page.getByRole("button", { name: "Send enquiry", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "has been saved" })).toBeVisible();
+  expect(submitted).toMatchObject({
+    parent_name: "Test Parent",
+    phone: "9876543210",
+    student_class: "Class 10",
+    subject: "Mathematics",
+    source: "contact",
+  });
+});
+
+test("enquiry popup saves its lead with the dialog source", async ({ page }) => {
+  let submitted;
+  await page.route("**/rest/v1/site_leads*", async (route) => {
+    submitted = route.request().postDataJSON();
+    await route.fulfill({ status: 201, contentType: "application/json", body: "" });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enquire", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "tuition enquiry" });
+  await dialog.getByLabel("Parent’s name").fill("Test Parent");
+  await dialog.getByLabel("Phone number").fill("9876543210");
+  await dialog.getByLabel("Student’s class").selectOption("Class 10");
+  await dialog.getByRole("combobox", { name: "Subject", exact: true }).selectOption("Mathematics");
+  await dialog.getByLabel("Preferred time").selectOption("Call to discuss");
+  await dialog.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(dialog.getByRole("status")).toContainText("has been saved");
+  expect(submitted.source).toBe("dialog");
 });
 
 test("desktop and mobile visual captures", async ({ page }) => {
